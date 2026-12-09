@@ -14,7 +14,6 @@ It runs locally: n8n and Ollama on your machine. Only Telegram uses the internet
 | File | Use |
 | --- | --- |
 | `My workflow.json` | The n8n workflow. Import this file. |
-| `database/schema.sql` | The two data tables the workflow uses: `moodmirror_users`, `moodmirror_moods`. |
 | `.env.example` | Values for the Docker command below. Copy it to `.env`. |
 | `.gitignore` | Keeps `.env` and local data out of git. |
 | `README.md` | This file. |
