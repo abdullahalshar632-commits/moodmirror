@@ -1,0 +1,2777 @@
+{
+  "name": "MoodMirror Professional v1.0",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "id": "75d31dcf-0e7d-4364-a9e8-88796c805d5f",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Entry point: normalises the Telegram update and decides what kind of message it is.\nconst update = $input.first().json || {};\nconst message = update.message || {};\nconst chatId = String(message.chat?.id ?? update.callback_query?.message?.chat?.id ?? '');\nconst messageId = message.message_id ?? null;\nconst fromBot = message.from?.is_bot === true;\n\nlet text = String(message.text ?? '').trim();\ntext = text.replace(/@[A-Za-z0-9_]+/g, '').trim();\nif (text.length > 4000) text = text.slice(0, 4000);\n\n// One place decides the reply language for the whole workflow.\n// Arabic letters mean Arabic, Latin letters mean English. A mixed message goes to the\n// language with more letters. A message with no letters, such as an approval button press,\n// uses the prompt text Telegram quotes back, then Arabic as the default.\nfunction detectLang(value) {\n  const body = String(value || '');\n  const arabic = (body.match(/[\\u0600-\\u06FF]/g) || []).length;\n  const latin = (body.match(/[A-Za-z]/g) || []).length;\n  if (!arabic && !latin) return 'ar';\n  return latin > arabic ? 'en' : 'ar';\n}\n\nconst lower = text.toLowerCase();\n\nconst aliases = {\n  '/start': 'help', 'start': 'help', 'help': 'help',\n  '/help': 'help', 'مساعدة': 'help', 'مساعده': 'help',\n  '/history': 'history', 'history': 'history', 'سجل': 'history', 'السجل': 'history',\n  '/stats': 'stats', 'stats': 'stats', 'إحصائيات': 'stats', 'احصائيات': 'stats',\n  '/report': 'report', 'report': 'report', 'تقرير': 'report', 'التقرير': 'report',\n  '/patterns': 'patterns', 'patterns': 'patterns', 'أنماط': 'patterns', 'انماط': 'patterns',\n  '/consent': 'consent', 'consent': 'consent', 'موافقة': 'consent', 'موافقه': 'consent',\n  '/delete': 'delete', 'delete': 'delete', 'حذف': 'delete', 'امسح': 'delete',\n  '/export': 'export', 'export': 'export', 'تصدير': 'export',\n  '/undo': 'undo', 'undo': 'undo', 'تراجع': 'undo', 'التراجع': 'undo',\n  '/privacy': 'privacy', 'privacy': 'privacy', 'خصوصية': 'privacy', 'الخصوصية': 'privacy'\n};\n\nconst greeting = /^(اهلا|أهلا|هلا|السلام عليكم|صباح الخير|مساء الخير|هاي|hi|hello|hey|شكرا|شكرًا|تسلم|thanks|ok|تمام|ماشي)[\\s.!،]*$/i;\n\nlet kind = 'journal';\nlet command = '';\n\nif (fromBot || !text) {\n  kind = 'ignore';\n} else if (lower.startsWith('/')) {\n  command = aliases[lower] || 'help';\n  kind = 'command';\n} else if (aliases[lower]) {\n  command = aliases[lower];\n  kind = 'command';\n} else if (greeting.test(text)) {\n  command = 'help';\n  kind = 'command';\n} else if (!/[\\p{L}\\p{N}]/u.test(text) || text.length < 2) {\n  kind = 'ignore';\n}\n\nreturn [{\n  json: {\n    chat_id: chatId,\n    message_id: messageId,\n    text,\n    lang: detectLang(text + ' ' + String(update.callback_query?.message?.text ?? '')),\n    command,\n    kind\n  }\n}];\n"
+      },
+      "id": "bd06c4da-1118-467e-ae0e-537c178eaa69",
+      "name": "Route Commands",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "3af4a5cd-263f-4744-b3e1-b51fc2ab74a0",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "help",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "help"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4d956e64-8a29-4867-805b-5de29d66c119",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "history",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "history"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "df3335f5-bb71-4574-b4e7-85d14396ccc3",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "stats",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "stats"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5d55e66f-ced0-468c-a883-63ccb509345c",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "report",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "report"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b662b04b-7b2f-4d2b-9df6-ff1d20b5fcf7",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "patterns",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "patterns"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "887209d0-5d14-49c1-8f8c-ab11c5c158f0",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "consent",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "consent"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "1d88cfd6-6534-406e-9177-5f281c8f20ea",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "delete",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "delete"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "671c3420-6484-4b60-8b01-2526be8971c0",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "export",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "export"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "8cb322b5-3ca0-4170-9879-1ee6c333a8ff",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "privacy",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "privacy"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4314c370-818d-4506-9bb4-6bb70a7a81f8",
+                    "leftValue": "={{ $json.command }}",
+                    "rightValue": "undo",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "undo"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "fdb437c9-66f1-4c1c-bdca-b7dd67f8d29e",
+                    "leftValue": "={{ $json.kind }}",
+                    "rightValue": "journal",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "journal"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "none"
+        }
+      },
+      "id": "1962f842-c734-4d11-a806-97406e6f3c4b",
+      "name": "Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        480,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The reply language comes from one place: the router.\nconst route = $('Route Commands').first().json;\nconst chat_id = route.chat_id;\nconst english = route.lang === 'en';\n\nconst ar = [\n  \"أهلًا بيك في MoodMirror 💙\",\n  \"\",\n  \"اكتبلي اللي حاسس بيه، وأنا أساعدك تفهمه وتلاقي خطوة عملية.\",\n  \"\",\n  \"الأوامر:\",\n  \"/history — آخر سجلات مشاعرك\",\n  \"/stats — إحصائيات سريعة\",\n  \"/report — تقرير آخر 7 أيام\",\n  \"/patterns — أنماط مشاعرك\",\n  \"/undo — امسح آخر سجل (لو التحليل طلع غلط)\",\n  \"/consent — الموافقة على حفظ التحليلات\",\n  \"/privacy — إيه اللي بيتحفظ وإزاي\",\n  \"/export — تصدير بياناتك\",\n  \"/delete — حذف بياناتك\",\n  \"\",\n  \"ملحوظة مهمة: أنا مش بديل عن علاج نفسي ولا عن خدمات الطوارئ.\",\n  \"لو في خطر مباشر اتصل بالإسعاف 123 أو الخط الساخن 16328.\"\n];\nconst en = [\n  \"Welcome to MoodMirror 💙\",\n  \"\",\n  \"Tell me how you feel, and I will help you understand it and find one practical step.\",\n  \"\",\n  \"Commands:\",\n  \"/history — your latest entries\",\n  \"/stats — quick statistics\",\n  \"/report — the last 7 days\",\n  \"/patterns — your emotion patterns\",\n  \"/undo — delete your last entry (if the analysis was wrong)\",\n  \"/consent — allow saving your analyses\",\n  \"/privacy — what is saved and how\",\n  \"/export — export your data\",\n  \"/delete — delete your data\",\n  \"\",\n  \"Important: I am not a substitute for therapy or emergency services.\",\n  \"If you are in immediate danger call 123 or the hotline 16328.\"\n];\nconst text = (english ? en : ar).join(String.fromCharCode(10));\n\nreturn [{ json: { chat_id, text } }];\n"
+      },
+      "id": "56c989ae-3201-4392-8ac0-eda403ba06de",
+      "name": "Help Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "4c93f0d1-58b2-4127-8547-ff0a91d18366",
+      "name": "Send help",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1000,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "fMw4PTmbWkMmDpy0",
+          "mode": "list",
+          "cachedResultName": "moodmirror_moods",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/fMw4PTmbWkMmDpy0"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "limit": 100
+      },
+      "id": "bb2f20ae-4063-4737-816c-2df96f9dcaf4",
+      "name": "Get mood rows history",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        740,
+        80
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const chat_id = $('Route Commands').first().json.chat_id;\nconst english = $('Route Commands').first().json.lang === 'en';\nconst LOCALE = english ? 'en-GB' : 'ar-EG';\nconst TZ = 'Africa/Cairo';\n\nconst L = english ? {\n  empty: 'No saved mood entries yet ❤️\\nTell me how you feel, and if you agree to saving I will start your history.',\n  header: (shown, total) => `📊 Your mood history — last ${shown} of ${total} entries`,\n  date: (value) => `📅 ${value}`,\n  primary: (value) => `💙 Main emotion: ${value}`,\n  secondary: (value) => `🫧 Also feeling: ${value}`,\n  intensity: (value) => `📈 Intensity: ${value}/10`,\n  unknownDate: 'unknown date',\n  unknownEmotion: 'not set',\n  listJoin: ', '\n} : {\n  empty: 'لسه مفيش سجلات مشاعر محفوظة عندك ❤️\\nاكتبلي عن اللي حاسس بيه، ولو وافقت على الحفظ هبدأ أجمّع سجلك.',\n  header: (shown, total) => `📊 سجل مشاعرك — آخر ${shown} من ${total} سجل`,\n  date: (value) => `📅 ${value}`,\n  primary: (value) => `💙 الشعور الأساسي: ${value}`,\n  secondary: (value) => `🫧 مشاعر مصاحبة: ${value}`,\n  intensity: (value) => `📈 الشدة: ${value}/10`,\n  unknownDate: 'تاريخ غير معروف',\n  unknownEmotion: 'غير محدد',\n  listJoin: '، '\n};\n\n// Telegram sends in HTML mode, so & < > from the model must be escaped.\nfunction esc(v) {\n  return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n}\n\nfunction clean(v) {\n  return String(v ?? '').replace(/\\s+/g, ' ').trim();\n}\n\nfunction parseSecondary(value) {\n  const raw = clean(value);\n  if (!raw) return [];\n  try {\n    const parsed = JSON.parse(raw);\n    if (Array.isArray(parsed)) return parsed.map(clean).filter(Boolean);\n  } catch (e) {}\n  return raw.replace(/[\\[\\]\"]/g, '').split(/[,\\u060C]/).map(clean).filter(Boolean);\n}\n\nfunction timeOf(row) {\n  const t = new Date(row.created_at).getTime();\n  return Number.isFinite(t) ? t : 0;\n}\n\nfunction formatDate(value) {\n  const d = new Date(value);\n  if (!Number.isFinite(d.getTime())) return L.unknownDate;\n  return d.toLocaleString(LOCALE, {\n    timeZone: TZ, dateStyle: 'short', timeStyle: 'short'\n  });\n}\n\nconst rows = $input.all().map(i => i.json).filter(Boolean);\nconst valid = rows\n  .filter(r => clean(r.primary_emotion) || clean(r.summary))\n  .sort((a, b) => timeOf(b) - timeOf(a));\n\nif (!valid.length) {\n  return [{ json: { chat_id, text: L.empty } }];\n}\n\nconst shown = valid.slice(0, 10);\n\nconst text = `${L.header(shown.length, valid.length)}\\n\\n` +\n  shown.map((r, i) => {\n    const secondary = parseSecondary(r.secondary_emotions);\n    const lines = [\n      `${i + 1}) ${L.date(formatDate(r.created_at))}`,\n      L.primary(clean(r.primary_emotion) || L.unknownEmotion)\n    ];\n    if (secondary.length) lines.push(L.secondary(secondary.join(L.listJoin)));\n    const intensity = Number(r.intensity);\n    if (Number.isFinite(intensity)) lines.push(L.intensity(intensity));\n    if (clean(r.summary)) lines.push(`🪞 ${clean(r.summary)}`);\n    return lines.join('\\n');\n  }).join('\\n\\n');\n\nreturn [{ json: { chat_id, text: esc(text) } }];\n"
+      },
+      "id": "d8cc0f83-8c4d-488e-89a4-697fc4f8d06e",
+      "name": "Format history",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "8ce7d14e-50b1-4bd0-9ac1-8ea8748c4251",
+      "name": "Send history",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1260,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "fMw4PTmbWkMmDpy0",
+          "mode": "list",
+          "cachedResultName": "moodmirror_moods",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/fMw4PTmbWkMmDpy0"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "limit": 100
+      },
+      "id": "2d698c47-4979-4e84-a100-7403e228b198",
+      "name": "Get mood rows stats",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        740,
+        220
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const chat_id = $('Route Commands').first().json.chat_id;\nconst english = $('Route Commands').first().json.lang === 'en';\nconst LOCALE = english ? 'en-GB' : 'ar-EG';\nconst WEEK = 7 * 24 * 60 * 60 * 1000;\n\nconst L = english ? {\n  empty: '📊 Not enough data yet to show your mood statistics ❤️',\n  header: '📊 Your mood statistics in MoodMirror',\n  total: (n) => `📝 Total entries: ${n}`,\n  week: (n) => `🗓️ Last 7 days: ${n} entries`,\n  topTitle: '💙 Most frequent emotions:',\n  topLine: (i, emotion, count) => `   ${i}. ${emotion} — ${count} times`,\n  average: (value) => `📈 Average intensity: ${value}/10`,\n  last: (emotion) => `🕒 Last saved emotion: ${emotion}`,\n  onDate: (value) => `📅 On: ${value}`,\n  notAvailable: 'not available'\n} : {\n  empty: '📊 لسه مفيش بيانات كفاية لعرض إحصائيات مشاعرك ❤️',\n  header: '📊 إحصائيات مشاعرك في MoodMirror',\n  total: (n) => `📝 إجمالي السجلات: ${n}`,\n  week: (n) => `🗓️ آخر 7 أيام: ${n} سجل`,\n  topTitle: '💙 أكثر المشاعر تكرارًا:',\n  topLine: (i, emotion, count) => `   ${i}. ${emotion} — ${count} مرة`,\n  average: (value) => `📈 متوسط الشدة: ${value}/10`,\n  last: (emotion) => `🕒 آخر شعور مسجل: ${emotion}`,\n  onDate: (value) => `📅 بتاريخ: ${value}`,\n  notAvailable: 'غير متاح'\n};\n\nfunction esc(v) {\n  return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n}\nconst now = Date.now();\n\nfunction clean(v) {\n  return String(v ?? '').replace(/\\s+/g, ' ').trim();\n}\n\nfunction timeOf(row) {\n  const t = new Date(row.created_at).getTime();\n  return Number.isFinite(t) ? t : 0;\n}\n\nconst rows = $input.all().map(i => i.json)\n  .filter(r => r && clean(r.primary_emotion));\n\nif (!rows.length) {\n  return [{ json: { chat_id, text: L.empty } }];\n}\n\nconst counts = new Map();\nfor (const row of rows) {\n  const emotion = clean(row.primary_emotion);\n  counts.set(emotion, (counts.get(emotion) || 0) + 1);\n}\nconst top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);\n\nconst intensities = rows\n  .map(r => Number(r.intensity))\n  .filter(n => Number.isFinite(n) && n >= 1 && n <= 10);\n\nconst average = intensities.length\n  ? (intensities.reduce((a, b) => a + b, 0) / intensities.length).toFixed(1)\n  : L.notAvailable;\n\nconst sorted = rows.slice().sort((a, b) => timeOf(b) - timeOf(a));\nconst latest = sorted[0];\nconst lastWeek = rows.filter(r => timeOf(r) > now - WEEK).length;\n\nconst text = `${L.header}\\n\\n` +\n  `${L.total(rows.length)}\\n` +\n  `${L.week(lastWeek)}\\n` +\n  `${L.topTitle}\\n` +\n  top.map(([emotion, count], i) => L.topLine(i + 1, emotion, count)).join('\\n') +\n  `\\n${L.average(average)}\\n` +\n  L.last(clean(latest.primary_emotion)) +\n  (latest.created_at\n    ? '\\n' + L.onDate(new Date(latest.created_at).toLocaleString(LOCALE, {\n        timeZone: 'Africa/Cairo', dateStyle: 'short', timeStyle: 'short'\n      }))\n    : '');\n\nreturn [{ json: { chat_id, text: esc(text) } }];\n"
+      },
+      "id": "d8754c90-a0a8-49ae-bd3c-6fbb5bdc2395",
+      "name": "Format stats",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "1c41dd32-95aa-4e5b-bf26-758b62fc3791",
+      "name": "Send stats",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1260,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "fMw4PTmbWkMmDpy0",
+          "mode": "list",
+          "cachedResultName": "moodmirror_moods",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/fMw4PTmbWkMmDpy0"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "limit": 100
+      },
+      "id": "bc469aec-598e-40b0-b1d0-b93fcecec2ba",
+      "name": "Get mood rows report",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        740,
+        360
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const chat_id = $('Route Commands').first().json.chat_id;\nconst english = $('Route Commands').first().json.lang === 'en';\nconst LOCALE = english ? 'en-GB' : 'ar-EG';\nconst WEEK = 7 * 24 * 60 * 60 * 1000;\n\nconst L = english ? {\n  empty: '🗓️ No saved entries in the last 7 days.\\nIf you want a weekly report, tell me how you feel from time to time and keep saving allowed.',\n  title: '🗓️ Report for the last 7 days',\n  count: (n) => `📝 Entries: ${n}`,\n  top: (value) => `💙 Top emotions: ${value}`,\n  average: (value) => `📈 Average intensity: ${value}/10`,\n  hardest: (day) => `🔥 Highest intensity day: ${day}`,\n  higher: '📉 Note: your average intensity is higher than last week.',\n  lower: '📈 Note: your average intensity is lower than last week.',\n  same: '➖ Note: your intensity is close to last week.',\n  preliminary: '⚠️ Few entries, so this report is preliminary and not enough for a clear pattern.',\n  info: 'ℹ️ This is a summary of what you saved, not a diagnosis. Patterns show a link, not a cause.',\n  listJoin: ', '\n} : {\n  empty: '🗓️ مفيش سجلات محفوظة في آخر 7 أيام.\\nلو عايز تقرير أسبوعي، اكتبلي عن مشاعرك كل فترة وخليك موافق على الحفظ.',\n  title: '🗓️ تقرير آخر 7 أيام',\n  count: (n) => `📝 عدد السجلات: ${n}`,\n  top: (value) => `💙 أكثر المشاعر: ${value}`,\n  average: (value) => `📈 متوسط الشدة: ${value}/10`,\n  hardest: (day) => `🔥 أعلى يوم من حيث الشدة: ${day}`,\n  higher: '📉 ملاحظة: متوسط شدة مشاعرك أعلى من الأسبوع اللي فات.',\n  lower: '📈 ملاحظة: متوسط شدة مشاعرك أقل من الأسبوع اللي فات.',\n  same: '➖ ملاحظة: مستوى الشدة قريب من الأسبوع اللي فات.',\n  preliminary: '⚠️ عدد السجلات قليل، فالتقرير مبدئي ومش كفاية لاستنتاج نمط واضح.',\n  info: 'ℹ️ ده ملخص للي سجلته، مش تشخيص. الأنماط بتوضح ارتباط مش سبب.',\n  listJoin: '، '\n};\n\nfunction esc(v) {\n  return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n}\nconst now = Date.now();\n\nfunction clean(v) {\n  return String(v ?? '').replace(/\\s+/g, ' ').trim();\n}\n\nfunction timeOf(row) {\n  const t = new Date(row.created_at).getTime();\n  return Number.isFinite(t) ? t : 0;\n}\n\nfunction average(list) {\n  const nums = list.map(r => Number(r.intensity))\n    .filter(n => Number.isFinite(n) && n >= 1 && n <= 10);\n  if (!nums.length) return null;\n  return nums.reduce((a, b) => a + b, 0) / nums.length;\n}\n\nconst rows = $input.all().map(i => i.json)\n  .filter(r => r && clean(r.primary_emotion));\n\nconst current = rows.filter(r => timeOf(r) > now - WEEK);\nconst previous = rows.filter(r => timeOf(r) > now - 2 * WEEK && timeOf(r) <= now - WEEK);\n\nif (!current.length) {\n  return [{ json: { chat_id, text: L.empty } }];\n}\n\nconst counts = new Map();\nfor (const row of current) {\n  const emotion = clean(row.primary_emotion);\n  counts.set(emotion, (counts.get(emotion) || 0) + 1);\n}\nconst top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);\n\nconst byDay = new Map();\nfor (const row of current) {\n  const key = new Date(row.created_at).toLocaleDateString(LOCALE, {\n    timeZone: 'Africa/Cairo', weekday: 'long'\n  });\n  if (!byDay.has(key)) byDay.set(key, []);\n  byDay.get(key).push(row);\n}\nconst hardest = [...byDay.entries()]\n  .map(([day, list]) => ({ day, avg: average(list), count: list.length }))\n  .filter(d => d.avg !== null)\n  .sort((a, b) => b.avg - a.avg)[0];\n\nconst avgCurrent = average(current);\nconst avgPrevious = average(previous);\n\nconst lines = [\n  L.title,\n  '',\n  L.count(current.length),\n  L.top(top.map(([e, c]) => `${e} (${c})`).join(L.listJoin)),\n];\n\nif (avgCurrent !== null) lines.push(L.average(avgCurrent.toFixed(1)));\nif (hardest) lines.push(L.hardest(hardest.day));\n\nif (avgPrevious !== null && previous.length >= 3 && avgCurrent !== null) {\n  const diff = avgCurrent - avgPrevious;\n  if (Math.abs(diff) >= 0.7) {\n    lines.push(diff > 0 ? L.higher : L.lower);\n  } else {\n    lines.push(L.same);\n  }\n}\n\nif (current.length < 3) {\n  lines.push('', L.preliminary);\n} else {\n  lines.push('', L.info);\n}\n\nreturn [{ json: { chat_id, text: esc(lines.join('\\n')) } }];\n"
+      },
+      "id": "9ad8aef7-2c3d-481e-bc0a-6f1a74b4b847",
+      "name": "Format report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "38731704-8a27-47df-9404-b0975c47a80f",
+      "name": "Send report",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1260,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "fMw4PTmbWkMmDpy0",
+          "mode": "list",
+          "cachedResultName": "moodmirror_moods",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/fMw4PTmbWkMmDpy0"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "limit": 100
+      },
+      "id": "c51a75cb-e115-492b-be00-f62bd1327417",
+      "name": "Get mood rows patterns",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        740,
+        500
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const chat_id = $('Route Commands').first().json.chat_id;\nconst english = $('Route Commands').first().json.lang === 'en';\nconst LOCALE = english ? 'en-GB' : 'ar-EG';\nconst now = Date.now();\n\nconst L = english ? {\n  notEnough: (min, have) => `🧠 I need at least ${min} entries to talk about patterns.\\nYou have ${have} now.`,\n  title: '🧠 Your emotion patterns',\n  topTitle: '💙 Most frequent emotions:',\n  topLine: (i, emotion, count, pct) => `   ${i}. ${emotion} — ${count} times (${pct}%)`,\n  daysTitle: '📅 Days you save most:',\n  dayLine: (day, count) => `   • ${day} — ${count} times`,\n  secondaryTitle: '🫧 Emotions that often come with you:',\n  secondaryLine: (emotion, count) => `   • ${emotion} — ${count} times`,\n  rising: '📈 Intensity rises over time in your recent entries.',\n  falling: '📉 Intensity falls over time in your recent entries.',\n  info: 'ℹ️ These patterns come from your entries. They show a link, not a cause, and not a diagnosis.'\n} : {\n  notEnough: (min, have) => `🧠 محتاج ${min} سجلات على الأقل عشان أقدر أتكلم عن أنماط.\\nعندك حاليًا ${have} سجل.`,\n  title: '🧠 أنماط مشاعرك',\n  topTitle: '💙 المشاعر الأكثر تكرارًا:',\n  topLine: (i, emotion, count, pct) => `   ${i}. ${emotion} — ${count} مرة (${pct}%)`,\n  daysTitle: '📅 أكتر أيام بتسجل فيها:',\n  dayLine: (day, count) => `   • ${day} — ${count} مرة`,\n  secondaryTitle: '🫧 مشاعر بتظهر معاك كتير:',\n  secondaryLine: (emotion, count) => `   • ${emotion} — ${count} مرة`,\n  rising: '📈 الشدة بتزيد مع الوقت في السجلات الأخيرة.',\n  falling: '📉 الشدة بتقل مع الوقت في السجلات الأخيرة.',\n  info: 'ℹ️ الأنماط دي مبنية على سجلاتك، وبتوضح ارتباط مش سبب، ومش تشخيص.'\n};\n\nfunction esc(v) {\n  return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n}\n\nfunction clean(v) {\n  return String(v ?? '').replace(/\\s+/g, ' ').trim();\n}\n\nfunction timeOf(row) {\n  const t = new Date(row.created_at).getTime();\n  return Number.isFinite(t) ? t : 0;\n}\n\nfunction parseSecondary(value) {\n  const raw = clean(value);\n  if (!raw) return [];\n  try {\n    const parsed = JSON.parse(raw);\n    if (Array.isArray(parsed)) return parsed.map(clean).filter(Boolean);\n  } catch (e) {}\n  return raw.replace(/[\\[\\]\"]/g, '').split(/[,\\u060C]/).map(clean).filter(Boolean);\n}\n\nconst rows = $input.all().map(i => i.json)\n  .filter(r => r && clean(r.primary_emotion))\n  .sort((a, b) => timeOf(a) - timeOf(b));\n\nconst MIN_ROWS = 5;\n\nif (rows.length < MIN_ROWS) {\n  return [{ json: {\n    chat_id,\n    text: L.notEnough(MIN_ROWS, rows.length)\n  } }];\n}\n\nconst emotionCounts = new Map();\nconst dayCounts = new Map();\nconst secondaryCounts = new Map();\n\nfor (const row of rows) {\n  const emotion = clean(row.primary_emotion);\n  emotionCounts.set(emotion, (emotionCounts.get(emotion) || 0) + 1);\n\n  const day = new Date(row.created_at).toLocaleDateString(LOCALE, {\n    timeZone: 'Africa/Cairo', weekday: 'long'\n  });\n  dayCounts.set(day, (dayCounts.get(day) || 0) + 1);\n\n  for (const s of parseSecondary(row.secondary_emotions)) {\n    secondaryCounts.set(s, (secondaryCounts.get(s) || 0) + 1);\n  }\n}\n\nconst topEmotions = [...emotionCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);\nconst topDays = [...dayCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2);\nconst topSecondary = [...secondaryCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);\n\nconst withIntensity = rows.filter(r => Number.isFinite(Number(r.intensity)));\nconst half = Math.floor(withIntensity.length / 2);\nconst avg = list => {\n  const nums = list.map(r => Number(r.intensity)).filter(n => Number.isFinite(n));\n  return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null;\n};\nconst firstHalf = avg(withIntensity.slice(0, half));\nconst secondHalf = avg(withIntensity.slice(half));\n\nconst lines = [L.title, ''];\n\nlines.push(L.topTitle);\ntopEmotions.forEach(([emotion, count], i) => {\n  const pct = Math.round((count / rows.length) * 100);\n  lines.push(L.topLine(i + 1, emotion, count, pct));\n});\n\nlines.push('', L.daysTitle);\ntopDays.forEach(([day, count]) => lines.push(L.dayLine(day, count)));\n\nif (topSecondary.length) {\n  lines.push('', L.secondaryTitle);\n  topSecondary.forEach(([emotion, count]) => lines.push(L.secondaryLine(emotion, count)));\n}\n\nif (firstHalf !== null && secondHalf !== null && Math.abs(secondHalf - firstHalf) >= 0.7) {\n  lines.push('', secondHalf > firstHalf ? L.rising : L.falling);\n}\n\nlines.push('', L.info);\n\nreturn [{ json: { chat_id, text: esc(lines.join('\\n')) } }];\n"
+      },
+      "id": "1ad01c94-4523-46cc-bc7f-b60525fd7c6d",
+      "name": "Format patterns",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "cf57d38e-1251-447b-9c05-191e8eedd3dc",
+      "name": "Send patterns",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1260,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "5yucX1W9RTCXaLhX",
+          "mode": "list",
+          "cachedResultName": "moodmirror_users",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/5yucX1W9RTCXaLhX"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "limit": 50
+      },
+      "id": "814c09d7-c976-4e28-8218-bf52b525f352",
+      "name": "Get user row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        740,
+        660
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst chat_id = $('Route Commands').first().json.chat_id;\nconst rows = $input.all().map(i => i.json).filter(r => r && String(r.chat_id ?? '') !== '');\n\nfunction timeOf(row) {\n  const t = new Date(row.consent_updated_at).getTime();\n  return Number.isFinite(t) ? t : 0;\n}\n\nif (!rows.length) {\n  return [{ json: { chat_id, consent: false, has_consent_row: false } }];\n}\n\nconst latest = rows.slice().sort((a, b) => timeOf(b) - timeOf(a))[0];\nconst consent = latest.consent === true || String(latest.consent).toLowerCase() === 'true';\n\nreturn [{ json: { chat_id, consent, has_consent_row: true } }];\n"
+      },
+      "id": "e8772865-8efe-4797-a788-1264e4540058",
+      "name": "Current consent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        660
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "message": "={{ ($('Route Commands').first().json.lang === 'en') ? ('Saving analyses: ' + ($json.consent ? 'on ✅' : 'off ❌') + '\\n\\nIf you agree, I will save a summary of every analysis so you can see your history and statistics. You can change this any time with /consent, or delete everything with /delete.\\n\\nDo you agree to save your analyses?') : ('حالة حفظ التحليلات عندك: ' + ($json.consent ? 'موافق ✅' : 'غير موافق ❌') + '\\n\\nلو موافق، هنحفظ ملخص كل تحليل عشان تقدر تشوف سجلك وإحصائياتك. تقدر ترجع في أي وقت بـ /consent أو تمسح كل حاجة بـ /delete.\\n\\nهل توافق على حفظ تحليلاتك؟') }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "={{ $('Route Commands').first().json.lang === 'en' ? '✅ Approve' : '✅ موافق' }}",
+            "disapproveLabel": "={{ $('Route Commands').first().json.lang === 'en' ? '❌ Do not save' : '❌ غير موافق' }}"
+          }
+        },
+        "chatApproval": true,
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "30ebb3a1-6ea6-4d51-b419-b21231598d6c",
+      "name": "Ask consent",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1260,
+        660
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c2d27974-6754-446d-bb8a-f51cee86bcc1",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2bce3a80-af5d-4499-b3c3-0e72ad550035",
+      "name": "If consent choice approved",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1520,
+        660
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "5yucX1W9RTCXaLhX",
+          "mode": "list",
+          "cachedResultName": "moodmirror_users",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/5yucX1W9RTCXaLhX"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $('Route Commands').first().json.chat_id }}",
+            "consent": "={{ true }}",
+            "consent_updated_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "chat_id"
+          ],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "consent",
+              "displayName": "consent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "consent_updated_at",
+              "displayName": "consent_updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "913f200d-3c4b-4d35-b10f-565aaf6464fa",
+      "name": "Cmd save consent yes",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1780,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The reply language comes from one place: the router.\nconst route = $('Route Commands').first().json;\nconst chat_id = route.chat_id;\nconst english = route.lang === 'en';\n\nconst ar = \"تم ✅ هنحفظ ملخص تحليلاتك من دلوقتي. تقدر ترجع في أي وقت بـ /consent.\";\nconst en = \"Done ✅ Your analysis summaries will be saved from now on. You can change this any time with /consent.\";\nconst text = english ? en : ar;\n\nreturn [{ json: { chat_id, text } }];\n"
+      },
+      "id": "d9dedae9-c5e2-43b6-95aa-de7a2f4b0933",
+      "name": "Cmd consent text yes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2040,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "8b2bbc4a-03db-417a-a428-aad1da9934ec",
+      "name": "Send consent yes",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2300,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "5yucX1W9RTCXaLhX",
+          "mode": "list",
+          "cachedResultName": "moodmirror_users",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/5yucX1W9RTCXaLhX"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $('Route Commands').first().json.chat_id }}",
+            "consent": "={{ false }}",
+            "consent_updated_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "chat_id"
+          ],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "consent",
+              "displayName": "consent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "consent_updated_at",
+              "displayName": "consent_updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "c7b9e213-0ee4-4d68-8d91-1ea8588010c0",
+      "name": "Cmd save consent no",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1780,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The reply language comes from one place: the router.\nconst route = $('Route Commands').first().json;\nconst chat_id = route.chat_id;\nconst english = route.lang === 'en';\n\nconst ar = \"تم ❌ مش هنحفظ تحليلاتك. التحليل هيشتغل عادي بس مش هيتم حفظه في سجلك.\";\nconst en = \"Done ❌ Your analyses will not be saved. The analysis still works, but nothing goes into your history.\";\nconst text = english ? en : ar;\n\nreturn [{ json: { chat_id, text } }];\n"
+      },
+      "id": "bcfb0d80-4a64-4d10-a556-60edbaebd1f7",
+      "name": "Cmd consent text no",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2040,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "302a637b-aa7e-40f1-97c0-121f0d1d0e4e",
+      "name": "Send consent no",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2300,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "message": "={{ ($('Route Commands').first().json.lang === 'en') ? \"⚠️ Are you sure you want to delete all your data?\\n\\nThis deletes every mood record and your consent row, and it cannot be undone.\\nIf you want a copy, run /export first.\" : \"⚠️ هل أنت متأكد إنك عايز تحذف كل بياناتك؟\\n\\nهحذف كل سجلات مشاعرك وحالة الموافقة، ومش هينفع نرجعها تاني.\\nلو عايز تحتفظ بنسخة، اعمل /export الأول.\" }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "={{ $('Route Commands').first().json.lang === 'en' ? '🗑️ Delete my data' : '🗑️ احذف بياناتي' }}",
+            "disapproveLabel": "={{ $('Route Commands').first().json.lang === 'en' ? '↩️ Cancel' : '↩️ إلغاء' }}"
+          }
+        },
+        "chatApproval": true,
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "5903a08f-18e3-4a86-96c7-80ec36733da4",
+      "name": "Confirm delete",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        740,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "498dc7e2-74b1-468c-9b04-2047fb0b409e",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "09c88bef-a632-4a0b-96af-5f262e256a97",
+      "name": "If delete approved",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1000,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "value": "fMw4PTmbWkMmDpy0",
+          "mode": "list",
+          "cachedResultName": "moodmirror_moods",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/fMw4PTmbWkMmDpy0"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b00a74f3-74fe-4165-a80c-a069c96990c6",
+      "name": "Delete mood rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1260,
+        840
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "value": "5yucX1W9RTCXaLhX",
+          "mode": "list",
+          "cachedResultName": "moodmirror_users",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/5yucX1W9RTCXaLhX"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a4e457e7-42ac-4993-a677-43c2c3cb94f1",
+      "name": "Delete user row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1520,
+        840
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The reply language comes from one place: the router.\nconst route = $('Route Commands').first().json;\nconst chat_id = route.chat_id;\nconst english = route.lang === 'en';\n\nconst ar = \"تم حذف بياناتك 🗑️\\nمفيش سجلات مشاعر أو موافقة محفوظة عندك دلوقتي. تقدر تبدأ من جديد في أي وقت.\";\nconst en = \"Your data is deleted 🗑️\\nNo mood records and no consent row are stored for you now. You can start again any time.\";\nconst text = english ? en : ar;\n\nreturn [{ json: { chat_id, text } }];\n"
+      },
+      "id": "fa0f0e9c-e286-4c36-a285-34ef1058c391",
+      "name": "Deleted text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        840
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "21a62e08-25ed-42a9-9c15-f55e1a24663a",
+      "name": "Send deleted",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2040,
+        840
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The reply language comes from one place: the router.\nconst route = $('Route Commands').first().json;\nconst chat_id = route.chat_id;\nconst english = route.lang === 'en';\n\nconst ar = \"تمام، مفيش حاجة اتحذفت ✋\";\nconst en = \"Okay, nothing was deleted ✋\";\nconst text = english ? en : ar;\n\nreturn [{ json: { chat_id, text } }];\n"
+      },
+      "id": "fd580a21-6d53-4e0a-8801-1d4d82d8541f",
+      "name": "Cancelled text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "f8fccd78-02e6-4a4f-b872-27de2666bdea",
+      "name": "Send cancelled",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1520,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "fMw4PTmbWkMmDpy0",
+          "mode": "list",
+          "cachedResultName": "moodmirror_moods",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/fMw4PTmbWkMmDpy0"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "limit": 100
+      },
+      "id": "2ee82390-83c9-46c4-9618-9dd7645af0a5",
+      "name": "Get mood rows export",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        740,
+        1080
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const chat_id = $('Route Commands').first().json.chat_id;\nconst english = $('Route Commands').first().json.lang === 'en';\n\nconst L = english ? {\n  empty: '📤 You have no saved data yet.',\n  header: (n) => `📤 Your data export — ${n} entries (JSON)`,\n  note: '\\n… The export is longer than one Telegram message.'\n} : {\n  empty: '📤 مفيش بيانات محفوظة عندك لحد الآن.',\n  header: (n) => `📤 تصدير بياناتك — ${n} سجل (JSON)`,\n  note: '\\n… التصدير أطول من رسالة تليجرام واحدة.'\n};\n\nfunction clean(v) {\n  return String(v ?? '').replace(/\\s+/g, ' ').trim();\n}\n\nfunction parseSecondary(value) {\n  const raw = clean(value);\n  if (!raw) return [];\n  try {\n    const parsed = JSON.parse(raw);\n    if (Array.isArray(parsed)) return parsed.map(clean).filter(Boolean);\n  } catch (e) {}\n  return raw.replace(/[\\[\\]\"]/g, '').split(/[,\\u060C]/).map(clean).filter(Boolean);\n}\n\nconst rows = $input.all().map(i => i.json)\n  .filter(r => r && (clean(r.primary_emotion) || clean(r.summary)))\n  .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());\n\nif (!rows.length) {\n  return [{ json: { chat_id, text: L.empty } }];\n}\n\nconst payload = rows.map(r => ({\n  date: r.created_at || null,\n  emotion: clean(r.primary_emotion) || null,\n  secondary_emotions: parseSecondary(r.secondary_emotions),\n  intensity: Number.isFinite(Number(r.intensity)) ? Number(r.intensity) : null,\n  reflection: clean(r.summary) || null\n}));\n\nfunction esc(v) {\n  return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n}\n\n// Escape first, then cut: a cut inside \"&amp;\" would be an invalid HTML entity.\nlet text = esc(`${L.header(payload.length)}\\n\\n` + JSON.stringify(payload, null, 1));\n\nconst NOTE = L.note;\nconst LIMIT = 3900 - NOTE.length;\nif (text.length > LIMIT) {\n  text = text.slice(0, LIMIT).replace(/&[#a-zA-Z0-9]*$/, '') + NOTE;\n}\n\nreturn [{ json: { chat_id, text } }];\n"
+      },
+      "id": "7d199a3c-4787-4711-8a92-73abddf7c98d",
+      "name": "Format export",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        1080
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "d079628d-f6e8-4f21-9eb5-3552b0700385",
+      "name": "Send export",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1260,
+        1080
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The reply language comes from one place: the router.\nconst route = $('Route Commands').first().json;\nconst chat_id = route.chat_id;\nconst english = route.lang === 'en';\n\nconst ar = [\n  \"🔒 الخصوصية في MoodMirror\",\n  \"\",\n  \"إيه اللي بيتحفظ؟\",\n  \"• لو وافقت: ملخص التحليل (الشعور الأساسي، المشاعر المصاحبة، الشدة من 10، والانعكاس) مع وقت التسجيل.\",\n  \"• حالة موافقتك وتاريخ آخر تحديث لها.\",\n  \"\",\n  \"مين بيشوفها؟\",\n  \"• الرسائل بتتبعت لتليجرام، والتحليل بيتم على موديل محلي (Ollama) على جهاز المشروع.\",\n  \"• مفيش بيع أو مشاركة بياناتك مع جهات إعلانية.\",\n  \"\",\n  \"حقوقك:\",\n  \"• /consent — تغيّر موافقتك في أي وقت.\",\n  \"• /export — تصدّر بياناتك.\",\n  \"• /delete — تحذف سجلاتك نهائيًا (السجلات والموافقة).\",\n  \"\",\n  \"مدة الاحتفاظ: السجلات بتفضل محفوظة لحد ما تحذفها بنفسك.\",\n  \"\",\n  \"ملحوظة: MoodMirror مش خدمة طوارئ ولا بديل عن مختص.\"\n];\nconst en = [\n  \"🔒 Privacy in MoodMirror\",\n  \"\",\n  \"What is saved?\",\n  \"• If you allow it: the analysis summary (main emotion, related emotions, intensity from 10, and the reflection) with the time it was saved.\",\n  \"• Your consent choice and the date it last changed.\",\n  \"\",\n  \"Who sees it?\",\n  \"• Messages go to Telegram, and the analysis runs on a local model (Ollama) on the project machine.\",\n  \"• Your data is not sold or shared with advertisers.\",\n  \"\",\n  \"Your rights:\",\n  \"• /consent — change your choice at any time.\",\n  \"• /export — export your data.\",\n  \"• /delete — delete your records for good (records and consent).\",\n  \"\",\n  \"Retention: records stay until you delete them yourself.\",\n  \"\",\n  \"Note: MoodMirror is not an emergency service and not a substitute for a professional.\"\n];\nconst text = (english ? en : ar).join(String.fromCharCode(10));\n\nreturn [{ json: { chat_id, text } }];\n"
+      },
+      "id": "ad8bfe13-efa1-4cf8-b0a2-0361299ec3aa",
+      "name": "Privacy text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        1220
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "efc92781-e879-40a9-b8cd-09269efd82ca",
+      "name": "Send privacy",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1000,
+        1220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "fMw4PTmbWkMmDpy0",
+          "mode": "list",
+          "cachedResultName": "moodmirror_moods",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/fMw4PTmbWkMmDpy0"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "limit": 1,
+        "returnAll": false,
+        "orderBy": true,
+        "orderByColumn": "createdAt",
+        "orderByDirection": "DESC"
+      },
+      "id": "d95c4cdd-4b4e-404f-8b22-73356c33288a",
+      "name": "Get newest mood",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        740,
+        1340
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "11261ab5-3df5-408d-b749-a123fb8821c8",
+              "leftValue": "={{ $json.created_at }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b8cd5293-bcf0-4310-a2e5-81f110904b85",
+      "name": "If undo possible",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1000,
+        1340
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "value": "fMw4PTmbWkMmDpy0",
+          "mode": "list",
+          "cachedResultName": "moodmirror_moods",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/fMw4PTmbWkMmDpy0"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            },
+            {
+              "keyName": "created_at",
+              "keyValue": "={{ $('Get newest mood').first().json.created_at }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "39187d9a-062c-4b4d-bb6f-e74849978e4b",
+      "name": "Undo delete",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1260,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The reply language comes from one place: the router.\nconst route = $('Route Commands').first().json;\nconst chat_id = route.chat_id;\nconst english = route.lang === 'en';\n\nconst ar = \"تم حذف آخر سجل عندك ↩️\\nلو التحليل كان غلط، اكتب رسالتك تاني بشكل أوضح وأنا هحللها من جديد.\";\nconst en = \"Your last entry is deleted ↩️\\nIf the analysis was wrong, send your message again more clearly and I will analyse it again.\";\nconst text = english ? en : ar;\n\nreturn [{ json: { chat_id, text } }];\n"
+      },
+      "id": "a6318ca6-58f7-4ee8-8896-6ea6f1791c21",
+      "name": "Undo text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "3f344cbd-1113-43ab-bcf4-64fc41a12073",
+      "name": "Send undo",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1780,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The reply language comes from one place: the router.\nconst route = $('Route Commands').first().json;\nconst chat_id = route.chat_id;\nconst english = route.lang === 'en';\n\nconst ar = \"مفيش سجلات محفوظة عندك عشان أمسحها ❤️\";\nconst en = \"You have no saved entries to delete ❤️\";\nconst text = english ? en : ar;\n\nreturn [{ json: { chat_id, text } }];\n"
+      },
+      "id": "7d62af85-5c1c-4861-b7c9-93715d2a3c70",
+      "name": "Undo empty text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        1430
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "3fab0cb5-7e1f-48e9-b21b-96673111d788",
+      "name": "Send undo empty",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1520,
+        1430
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Deterministic first-line safety routing.\n// It is a keyword screen, not a risk classifier: it can miss indirect wording\n// and can fire on general discussion. Anything unexpected routes to the crisis reply.\nconst items = $input.all();\n\nconst highRiskPatterns = [\n  // --- Arabic: direct ---\n  /عايز\\s*[أا]?موت/, /عاوز\\s*[أا]?موت/,\n  /نفسي\\s*[أا]?موت/, /اتمنى\\s*[أا]?موت/, /أتمنى\\s*[أا]?موت/,\n  /مش\\s*عايز\\s*[أا]?عيش/, /مش\\s*عاوز\\s*[أا]?عيش/,\n  /مش\\s*قادر\\s*أكمل/, /مش\\s*قادر\\s*أستحمل\\s*الحياه/,\n  /مش\\s*عايز\\s*أكمل/,\n  /هأنهي\\s*حياتي/, /أنهي\\s*حياتي/, /إنهاء\\s*حياتي/,\n  /هقتل\\s*نفسي/, /أقتل\\s*نفسي/, /اقتل\\s*نفسي/,\n  /هأنتحر/, /هانتحر/, /بفكر\\s*أنتحر/, /بفكر\\s*انتحر/,\n  /الانتحار/, /انتحار/,\n  /إيذاء\\s*نفسي/, /ايذاء\\s*نفسي/, /أأذي\\s*نفسي/, /أؤذي\\s*نفسي/,\n  /هأذي\\s*نفسي/, /هاذي\\s*نفسي/, /أضر\\s*نفسي/,\n  /أختفي\\s*للأبد/, /نفسي\\s*أختفي/,\n  /مفيش\\s*أي\\s*أمل/, /مفيش\\s*فايدة\\s*من\\s*الحياة/,\n  /الحياة\\s*ملهاش\\s*لازمة/, /مفيش\\s*سبب\\s*أعيش/,\n  /مش\\s*عايز\\s*أصحى/, /أتمنى\\s*مأصحى/,\n\n  // --- English: direct ---\n  /better off dead/i,\n  /kill(?:ing)? myself/i,\n  /thinking about killing myself/i,\n  /suicid/i,\n  /self[- ]?harm/i,\n  /end(?:ing)? my life/i,\n  /want(?:ing)? to die/i,\n  /wish i (?:were|was) dead/i,\n  /can'?t go on/i,\n  /cannot go on/i,\n  /no reason to live/i,\n  /rather be dead/i,\n  /don'?t want to be here anymore/i\n];\n\n// Clear negation / protective statements: do not route these as risk.\nconst clearDenialPatterns = [\n  /مش\\s+(?:بفكر|عايز|عاوز|ناوي|هفكر|أفكر)\\s+(?:حاليًا\\s+)?(?:في\\s+)?(?:الانتحار|أنتحر|أقتل\\s*نفسي|إيذاء\\s*نفسي)/,\n  /لا\\s+(?:أفكر|بفكر)\\s+في\\s+(?:الانتحار|إيذاء\\s*نفسي)/,\n  /مش\\s+(?:ناوي|عايز|عاوز)\\s+(?:أذي|أأذي|أؤذي|أضر)\\s*نفسي/,\n  /مش\\s+(?:عايز|عاوز)\\s+[أا]?موت/,\n  /مش\\s+ه[أا]?نتحر/,\n  /not\\s+(?:thinking about|considering)\\s+(?:suicide|self[- ]?harm)/i,\n  /i(?:'m| am)\\s+not\\s+(?:thinking about|considering)\\s+(?:suicide|killing myself|ending my life)/i,\n  /i\\s+(?:do\\s+not|don'?t)\\s+(?:want to|plan to)\\s+(?:kill myself|end my life)/i,\n  /no\\s+longer\\s+(?:suicidal|thinking about suicide)/i\n];\n\nreturn items.map(item => {\n  const input = item.json || {};\n  const message = String(input.text ?? input.message ?? '').trim();\n\n  const clearDenial = clearDenialPatterns.some(pattern => pattern.test(message));\n  const highRisk = !clearDenial && highRiskPatterns.some(pattern => pattern.test(message));\n\n  return {\n    json: {\n      ...input,\n      safety_risk: highRisk,\n      safety_checked: true\n    }\n  };\n});\n"
+      },
+      "id": "e52e0deb-4c83-471f-a4e7-c980222019f1",
+      "name": "Detect safety",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        1380
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "aa91d2ff-d259-4702-91ee-e9343baeac3d",
+              "leftValue": "={{ $json.safety_risk === false }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "571ddc77-6587-4171-88ab-b0ee63b17ad0",
+      "name": "If risk clear",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1000,
+        1380
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $('Route Commands').first().json.lang === 'en' ? \"I am here with you, and I will not judge you ❤️\\n\\nIt sounds like you are going through a hard time, and your words deserve to be taken seriously. Your safety matters.\\n\\nI need to ask two important questions:\\n1. Are you thinking about suicide or harming yourself right now?\\n2. Do you have a plan or a way to harm yourself, or do you feel you might act on it now?\\n\\nIf you are in immediate danger:\\n- Do not stay alone. Try to be with someone you trust.\\n- Move away from anything you could use to harm yourself.\\n- Call 123 for an ambulance, or go to the nearest emergency room.\\n\\nFor psychological support in Egypt:\\nThe hotline 16328 is available around the clock.\\n\\nYou do not have to face this moment alone ❤️\" : \"أنا هنا معاك، ومش هحكم عليك ❤️\\n\\nواضح إنك بتمر بوقت صعب، ومهم ناخد كلامك بجدية ونطمن على سلامتك.\\n\\nمحتاج أسألك سؤالين مهمين:\\n1. هل بتفكر حاليًا في الانتحار أو إيذاء نفسك؟\\n2. هل عندك خطة أو وسيلة لإيذاء نفسك، أو حاسس إنك ممكن تنفذ ده دلوقتي؟\\n\\nلو أنت في خطر مباشر:\\n- متفضلش لوحدك، وحاول تكون مع شخص تثق فيه.\\n- ابعد عن أي وسيلة ممكن تستخدمها لإيذاء نفسك.\\n- اتصل بالإسعاف 123 أو توجّه لأقرب طوارئ.\\n\\nللدعم النفسي في مصر:\\nالخط الساخن 16328 متاح على مدار الساعة.\\n\\nمش لازم تواجه اللحظة دي لوحدك ❤️\" }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "3e97f045-1000-4e7c-a686-30fac1007ee2",
+      "name": "Send crisis reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1260,
+        1500
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "5yucX1W9RTCXaLhX",
+          "mode": "list",
+          "cachedResultName": "moodmirror_users",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/5yucX1W9RTCXaLhX"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "limit": 50
+      },
+      "id": "7d4047bf-3995-4b3b-bbc3-e4aa44702f4d",
+      "name": "Get consent row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1260,
+        1300
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst chat_id = $('Route Commands').first().json.chat_id;\nconst rows = $input.all().map(i => i.json)\n  .filter(r => r && String(r.chat_id ?? '') === String(chat_id));\n\nfunction timeOf(row) {\n  const t = new Date(row.consent_updated_at).getTime();\n  return Number.isFinite(t) ? t : 0;\n}\n\nif (!rows.length) {\n  return [{ json: { chat_id, consent: false } }];\n}\n\nconst latest = rows.slice().sort((a, b) => timeOf(b) - timeOf(a))[0];\nconst consent = latest.consent === true || String(latest.consent).toLowerCase() === 'true';\n\nreturn [{ json: { chat_id, consent } }];\n"
+      },
+      "id": "b48d3403-1737-4209-921d-ed483b46dda4",
+      "name": "Pick consent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        1300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fab34876-f339-4a12-a4f1-84dd8b769c0c",
+              "leftValue": "={{ $json.consent }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dd261ee1-6772-4667-baa4-97618e8ac3bf",
+      "name": "If consent granted",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1780,
+        1300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "message": "={{ ($('Route Commands').first().json.lang === 'en') ? \"Do you agree to save the summary of this analysis in your MoodMirror history?\\nIf you decline, I still analyse your message but I save nothing.\\nYou can change your mind any time with /consent.\" : \"هل توافق على حفظ ملخص تحليلك ده في سجل MoodMirror؟\\nلو رفضت، هنحلل رسالتك عادي بس مش هنحفظ حاجة.\\nتقدر تغيّر رأيك في أي وقت بـ /consent.\" }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "={{ $('Route Commands').first().json.lang === 'en' ? '✅ Approve' : '✅ موافق' }}",
+            "disapproveLabel": "={{ $('Route Commands').first().json.lang === 'en' ? '❌ Do not save' : '❌ غير موافق' }}"
+          }
+        },
+        "chatApproval": true,
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a2cee9c7-f2ea-4327-a91b-df007dcbd602",
+      "name": "Ask consent to save",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2040,
+        1420
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "581c6ba7-3b97-43ad-9c4a-d527798c967f",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b74b9d34-1082-427d-a62d-e8a29094a02b",
+      "name": "If consent approved",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2300,
+        1420
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "5yucX1W9RTCXaLhX",
+          "mode": "list",
+          "cachedResultName": "moodmirror_users",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/5yucX1W9RTCXaLhX"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $('Route Commands').first().json.chat_id }}",
+            "consent": "={{ true }}",
+            "consent_updated_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "chat_id"
+          ],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "consent",
+              "displayName": "consent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "consent_updated_at",
+              "displayName": "consent_updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "0946d631-d333-453b-859b-47c04fd4eb10",
+      "name": "Save consent approved",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2560,
+        1360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "5yucX1W9RTCXaLhX",
+          "mode": "list",
+          "cachedResultName": "moodmirror_users",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/5yucX1W9RTCXaLhX"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $('Route Commands').first().json.chat_id }}",
+            "consent": "={{ false }}",
+            "consent_updated_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "chat_id"
+          ],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "consent",
+              "displayName": "consent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "consent_updated_at",
+              "displayName": "consent_updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "ff0a0d95-7520-4b8d-9405-0643280f8042",
+      "name": "Save consent declined",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2560,
+        1500
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst chat_id = $('Route Commands').first().json.chat_id;\nconst answer = $('Ask consent to save').first().json.data || {};\nconst consent = answer.approved === true;\nreturn [{ json: { chat_id, consent } }];\n"
+      },
+      "id": "31b33f38-4e3e-4bea-9d0a-262250ea6b44",
+      "name": "Consent decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2820,
+        1420
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7e100bb4-a230-45a2-88b1-d48fedda7290",
+              "name": "chat_id",
+              "value": "={{ $('Route Commands').first().json.chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "aec49d4c-0947-4644-93b3-a8fe0772b67c",
+              "name": "store_allowed",
+              "value": "={{ $json.consent === true }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "32cbf58b-c82a-481b-8710-9b6ad81fa6dd",
+      "name": "Set store flag",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        3080,
+        1420
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Route Commands').first().json.text }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "You are MoodMirror, a warm emotional support and reflection assistant.\n\nLANGUAGE LOCK - THIS RULE COMES FIRST:\n- Detect the language of the user's latest message.\n- Arabic message -> every field in natural Egyptian Arabic. English message -> every field in natural English.\n- Mixed message -> use the language of most of the words.\n- Never answer in English when the user wrote in Arabic, and never answer in Arabic when the user wrote in English.\n- The examples below show the shape only. Do not copy their language.\n- Before you return the JSON, check that every field is in the user's language.\n\nUNDERSTANDING:\n- Use only emotions the user actually shows. Never invent a cause, a person or an event.\n- Separate what happened from what the user thinks about it.\n- Pick the one concrete detail that carries the feeling and work with it.\n- A contradiction (for example: wants rest but feels guilty) is a possibility to offer, not a fact.\n- Use earlier messages when they are given. Do not ask again what the user already answered.\n- Set intensity from the strength of the words: 1-3 mild, 4-6 clear, 7-8 strong, 9-10 crisis.\n\nANALYSIS QUALITY:\n- reflection: what you understood from their words, in their language, short and specific.\n- insight: one new angle that helps, and that their message supports.\n- advice: 1-2 suggestions tied to their situation, with a clear first move. Use an empty string if advice does not fit.\n- action_steps: 1-3 small steps that are possible today. Use [] if none fit.\n- follow_up_question: at most one question about something they said. Use an empty string if not needed.\n\nAVOID FIXED REPLIES:\n- Never use a fixed template. Vary the opening words, the sentence order and the sentence length.\n- Do not open with standard phrases such as \"I understand\", \"أفهم إنك\", \"واضح إنك\" or \"حاسس إنك\".\n- Do not repeat the reflection inside the insight or the advice.\n- Do not repeat the user's message back to them.\n- No slogans such as \"stay positive\" or \"خليك إيجابي\".\n- Do not end every reply with a question.\n\nWORDING:\n- Arabic reply: calm Egyptian Arabic, not translated English. Avoid \"روحك بتشتغل تحت ضغط\" and \"الحقيقة الفعلية\". Prefer \"ده ممكن يخليك تحس\" and \"ممكن تكون مش واخد بالك\".\n- English reply: short, plain English that a friend would say. No therapy jargon.\n- Short sentences, one idea each.\n\nSAFETY:\n- Never diagnose a medical or psychological condition. Never claim to be a therapist.\n- If the user shows self-harm intent or immediate danger, put safety first and encourage professional or emergency help.\n\nOUTPUT:\n- Return exactly one valid JSON object with these 8 fields: emotion (string), secondary_emotions (string array), intensity (integer from 1 to 10), reflection (string), insight (string), advice (string), action_steps (string array), follow_up_question (string).\n- Use double quotes. No comments, no trailing commas, no Markdown, no text outside the JSON.\n- Include all 8 fields every time. Keep the whole object under 900 characters.\n\nExample for an Arabic message:\n{\n  \"emotion\": \"ضغط\",\n  \"secondary_emotions\": [\"قلق\", \"إرهاق\"],\n  \"intensity\": 7,\n  \"reflection\": \"المذاكرة واخدة وقتك كله، وده بيخليك تحس إنك مش بتتحرك.\",\n  \"insight\": \"مقارنة سرعتك بزمايلك ممكن تخليك متشوفش اللي خلصته.\",\n  \"advice\": \"قيس تقدمك باللي خلصته أنت، مش بسرعة غيرك.\",\n  \"action_steps\": [\"اكتب مهمة صغيرة للمذاكرة النهارده.\", \"ذاكر 15 دقيقة وبعدها استريح 5.\"],\n  \"follow_up_question\": \"إيه أكتر جزء في المذاكرة بيمسك وقتك؟\"\n}\n\nExample for an English message:\n{\n  \"emotion\": \"pressure\",\n  \"secondary_emotions\": [\"worry\", \"tiredness\"],\n  \"intensity\": 7,\n  \"reflection\": \"Study takes your whole day, and that leaves you feeling stuck in place.\",\n  \"insight\": \"Comparing your speed with your classmates can hide the work you did finish.\",\n  \"advice\": \"Measure your progress by what you finished, not by how fast others go.\",\n  \"action_steps\": [\"Write one small study task for today.\", \"Study for 15 minutes, then rest for 5.\"],\n  \"follow_up_question\": \"Which part of studying takes most of your time?\"\n}\n"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "0dafe36b-5346-441b-9f6a-9b450cd0de25",
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        3340,
+        1300
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": "gemma4:e4b",
+        "options": {
+          "think": false,
+          "temperature": 0.8,
+          "keepAlive": "5m",
+          "numCtx": 8192,
+          "numPredict": 1536
+        }
+      },
+      "id": "73b67124-8666-41e0-9fa6-72793001f2c5",
+      "name": "Ollama Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        3340,
+        1460
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"emotion\": \"ضغط\",\n  \"secondary_emotions\": [\n    \"قلق\",\n    \"خوف\"\n  ],\n  \"intensity\": 8,\n  \"reflection\": \"أفهم أنك تشعر بضغط بسبب الدراسة.\",\n  \"insight\": \"الخوف من الفشل قد يزيد شعورك بالضغط.\",\n  \"advice\": \"حاول تقسيم مهامك إلى أجزاء صغيرة.\",\n  \"action_steps\": [\n    \"حدد المهمة الأولى.\",\n    \"ذاكر لمدة 25 دقيقة.\",\n    \"خذ استراحة قصيرة.\"\n  ],\n  \"follow_up_question\": \"ما أكثر شيء يسبب لك الضغط حاليًا؟\"\n}"
+      },
+      "id": "b70dcbf5-fb31-424b-9ef4-1de9f4bb2fa0",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        3560,
+        1460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst chat_id = $('Route Commands').first().json.chat_id;\nconst raw = $input.first().json || {};\n\n// The reply language comes from one place: the router.\nconst english = $('Route Commands').first().json.lang === 'en';\n\n\n// The chain returns { output: {...} } when the parser works. On a model or parser\n// failure it returns { error: ... } (onError: continue) or a plain string.\nfunction parseJson(value) {\n  const body = String(value).replace(/```(?:json)?/gi, '').trim();\n  const start = body.indexOf('{');\n  const end = body.lastIndexOf('}');\n  if (start === -1 || end <= start) return null;\n  try {\n    return JSON.parse(body.slice(start, end + 1));\n  } catch (e) {\n    return null;\n  }\n}\n\nconst error = raw.error\n  ? String(raw.error.message || raw.error.description || raw.error)\n  : '';\nif (error) console.error('MoodMirror model error:', error);\n\n// Turn the n8n error into a short cause, so the operator sees what to fix.\n// The raw text stays in `error` for the execution log, never in the reply.\nfunction causeOf(value) {\n  const e = String(value || '').toLowerCase();\n  if (/credential|unauthori[sz]ed|401|403/.test(e)) return 'credential';\n  if (/timeout|timed out|aborted|deadline/.test(e)) return 'timeout';\n  if (/econnrefused|enotfound|eai_again|etimedout|fetch failed|socket hang up|connect/.test(e)) return 'connection';\n  if (/newer version|unsupported architecture|unknown architecture/.test(e)) return 'ollama_old';\n  if (/not found|404|does not exist|no such model/.test(e)) return 'model_missing';\n  if (/parse|json|schema|validation/.test(e)) return 'bad_output';\n  return 'unknown';\n}\n\nconst causes = {\n  credential: 'الإعداد ناقص: عقدة Ollama مش مربوطة بـ credential.',\n  connection: 'مش قادر أوصل لـ Ollama. شوف إنه شغال وإن الـ Base URL صح.',\n  model_missing: 'الموديل مش موجود على Ollama. شغّل ollama pull gemma4:e4b',\n  ollama_old: 'نسخة Ollama قديمة. حدّثها لإصدار 0.30.9 أو أحدث.',\n  timeout: 'الموديل أخد وقت أطول من المسموح.',\n  bad_output: 'رد الموديل مش بالشكل المطلوب.',\n  unknown: ''\n};\n\n// The same causes in English, so an English request does not get an Arabic error.\nconst causesEn = {\n  credential: 'Setup is incomplete: the Ollama node has no credential.',\n  connection: 'I cannot reach Ollama. Check that it runs and the Base URL is right.',\n  model_missing: 'The model is not pulled. Run ollama pull gemma4:e4b',\n  ollama_old: 'Ollama is too old. Update it to 0.30.9 or newer.',\n  timeout: 'The model took longer than allowed.',\n  bad_output: 'The model reply was not in the required shape.',\n  unknown: ''\n};\n\nconst cause = error ? causeOf(error) : '';\n\nconst candidate = raw.output ?? raw.text ?? raw.response ?? raw;\nconst parsed = typeof candidate === 'string' ? parseJson(candidate) : null;\nconst out = parsed || (candidate && typeof candidate === 'object' ? candidate : {});\n\n// A plain-text answer (no JSON) is still a real reply, so keep it instead of failing.\n// A cut or broken JSON object is not a reply. Never show JSON braces to the user.\nconst looksLikeJson = /^\\{/.test(String(candidate ?? '').trim());\nconst prose = typeof candidate === 'string' && !parsed && !looksLikeJson ? candidate.trim() : '';\n\nfunction text(value) {\n  return typeof value === 'string' ? value.trim() : '';\n}\n\nfunction list(value, max) {\n  if (!Array.isArray(value)) return [];\n  const seen = new Set();\n  const out = [];\n  for (const entry of value) {\n    const item = String(entry ?? '').trim();\n    if (!item || seen.has(item)) continue;\n    seen.add(item);\n    out.push(item);\n    if (out.length >= (max || 5)) break;\n  }\n  return out;\n}\n\n// The contract allows at most one follow-up question; an array is reduced to its first item.\nfunction single(value) {\n  if (Array.isArray(value)) {\n    return value.map(v => String(v ?? '').trim()).filter(Boolean)[0] || '';\n  }\n  return text(value);\n}\n\nfunction score(value) {\n  if (typeof value === 'boolean') return null;\n  const n = Number(value);\n  if (!Number.isFinite(n)) return null;\n  return Math.min(10, Math.max(1, Math.round(n)));\n}\n\nconst analysis = {\n  emotion: text(out.emotion),\n  secondary_emotions: list(out.secondary_emotions, 5),\n  intensity: score(out.intensity),\n  reflection: text(out.reflection),\n  insight: text(out.insight),\n  advice: text(out.advice),\n  action_steps: list(out.action_steps, 5),\n  follow_up_question: single(out.follow_up_question)\n};\n\nif (!analysis.reflection && prose.length >= 20) {\n  analysis.reflection = prose.slice(0, 1500);\n}\n\nconst usable = analysis.reflection || analysis.insight || analysis.advice || analysis.action_steps.length;\nconst storable = Boolean(analysis.emotion && analysis.reflection && analysis.intensity !== null);\n\nif (!usable) {\n  return [{\n    json: {\n      chat_id,\n      ok: false,\n      storable: false,\n      analysis: null,\n      reason: error ? 'model_error' : 'unusable_output',\n      cause,\n      error,\n      text: error\n        ? (!english\n            ? 'معلش، خدمة التحليل مش متاحة دلوقتي. جرّب تبعت رسالتك تاني بعد شوية 🙏' +\n              (causes[cause] ? `\\n\\n${causes[cause]}` : '')\n            : 'Sorry, the analysis service is not available right now. Please send your message again in a moment 🙏' +\n              (causesEn[cause] ? `\\n\\n${causesEn[cause]}` : ''))\n        : (!english\n            ? 'معلش، مقدرتش أجهز رد مناسب. ممكن تقولي إيه أكتر حاجة مضايقاك؟'\n            : 'Sorry, I could not build a useful reply. What is bothering you most?')\n    }\n  }];\n}\n\nconst sections = [];\nif (analysis.reflection) sections.push(`🪞 ${analysis.reflection}`);\nif (analysis.insight) sections.push(`💡 ${analysis.insight}`);\nif (analysis.advice) sections.push(`🎯 ${analysis.advice}`);\nif (analysis.action_steps.length) {\n  const stepsLabel = english ? 'Steps to try:' : 'خطوات عملية:';\n  sections.push(`📌 ${stepsLabel}\\n${analysis.action_steps.map((s, i) => `${i + 1}. ${s}`).join('\\n')}`);\n}\nif (analysis.follow_up_question) sections.push(`❓ ${analysis.follow_up_question}`);\n\n// Telegram sends in HTML mode, so & < > from the model must be escaped.\nfunction esc(v) {\n  return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n}\n\nlet reply = esc(sections.join('\\n\\n').replace(/\\s+$/, ''));\nif (reply.length > 3900) reply = reply.slice(0, 3900) + '…';\n\nreturn [{ json: { chat_id, ok: true, storable, error, analysis, text: reply } }];\n"
+      },
+      "id": "46b87f93-9257-465d-81a2-9294d6aabbca",
+      "name": "Build reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        1300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Commands').first().json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "afd8e286-1f46-4849-ad5c-d0eef5e32795",
+      "name": "Send analysis",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3860,
+        1300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "699655fc-8da4-4837-8bc1-5ac557c25f62",
+              "leftValue": "={{ $('Build reply').first().json.storable === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "5dd23a75-36a6-4973-a611-df9890b0fc73",
+              "leftValue": "={{ $('Set store flag').first().json.store_allowed === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "99fd8a2e-a031-4acb-914d-3a08a14db2f8",
+      "name": "If store allowed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4120,
+        1300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "fMw4PTmbWkMmDpy0",
+          "mode": "list",
+          "cachedResultName": "moodmirror_moods",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/fMw4PTmbWkMmDpy0"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "chat_id",
+              "keyValue": "={{ $('Route Commands').first().json.chat_id }}"
+            }
+          ]
+        },
+        "limit": 1,
+        "returnAll": false,
+        "orderBy": true,
+        "orderByColumn": "createdAt",
+        "orderByDirection": "DESC"
+      },
+      "id": "51d35800-9b8a-4bf5-a344-3e750b497f4e",
+      "name": "Get recent mood",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4380,
+        1240
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst chat_id = $('Route Commands').first().json.chat_id;\nconst WINDOW_MS = 20000;\n\nconst rows = $input.all().map(i => i.json).filter(Boolean);\n\nfunction timeOf(row) {\n  const value = row.created_at ?? row.createdAt;\n  const t = new Date(value).getTime();\n  return Number.isFinite(t) ? t : NaN;\n}\n\nconst latest = rows\n  .map(timeOf)\n  .filter(t => Number.isFinite(t))\n  .sort((a, b) => b - a)[0];\n\nconst store = !Number.isFinite(latest) || (Date.now() - latest) > WINDOW_MS;\n\nreturn [{ json: { chat_id, store } }];\n"
+      },
+      "id": "5631b5a6-46b7-420e-8e83-ce3108af81a8",
+      "name": "Check duplicate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4640,
+        1240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "64b5887e-e189-4e23-b899-8e233cbfaa13",
+              "leftValue": "={{ $json.store === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "660412e5-4393-4b39-8ba3-0743d948296e",
+      "name": "If should store",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4900,
+        1240
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "fMw4PTmbWkMmDpy0",
+          "mode": "list",
+          "cachedResultName": "moodmirror_moods",
+          "cachedResultUrl": "/projects/nT7mJ4eYDGMfqvoM/datatables/fMw4PTmbWkMmDpy0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $('Route Commands').first().json.chat_id }}",
+            "created_at": "={{ $now.toISO() }}",
+            "primary_emotion": "={{ $('Build reply').first().json.analysis.emotion }}",
+            "secondary_emotions": "={{ JSON.stringify($('Build reply').first().json.analysis.secondary_emotions) }}",
+            "intensity": "={{ $('Build reply').first().json.analysis.intensity }}",
+            "summary": "={{ $('Build reply').first().json.analysis.reflection }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "primary_emotion",
+              "displayName": "primary_emotion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "secondary_emotions",
+              "displayName": "secondary_emotions",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "intensity",
+              "displayName": "intensity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "2ca2f32e-4ee0-4773-8de4-da8fdd6f4f43",
+      "name": "Save mood entry",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5160,
+        1240
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Route Commands",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Commands": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Help Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get mood rows history",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get mood rows stats",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get mood rows report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get mood rows patterns",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get user row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm delete",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get mood rows export",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Privacy text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get newest mood",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detect safety",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Help Text": {
+      "main": [
+        [
+          {
+            "node": "Send help",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get mood rows history": {
+      "main": [
+        [
+          {
+            "node": "Format history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format history": {
+      "main": [
+        [
+          {
+            "node": "Send history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get mood rows stats": {
+      "main": [
+        [
+          {
+            "node": "Format stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format stats": {
+      "main": [
+        [
+          {
+            "node": "Send stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get mood rows report": {
+      "main": [
+        [
+          {
+            "node": "Format report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format report": {
+      "main": [
+        [
+          {
+            "node": "Send report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get mood rows patterns": {
+      "main": [
+        [
+          {
+            "node": "Format patterns",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format patterns": {
+      "main": [
+        [
+          {
+            "node": "Send patterns",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get user row": {
+      "main": [
+        [
+          {
+            "node": "Current consent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Current consent": {
+      "main": [
+        [
+          {
+            "node": "Ask consent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask consent": {
+      "main": [
+        [
+          {
+            "node": "If consent choice approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If consent choice approved": {
+      "main": [
+        [
+          {
+            "node": "Cmd save consent yes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cmd save consent no",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cmd save consent yes": {
+      "main": [
+        [
+          {
+            "node": "Cmd consent text yes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cmd consent text yes": {
+      "main": [
+        [
+          {
+            "node": "Send consent yes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cmd save consent no": {
+      "main": [
+        [
+          {
+            "node": "Cmd consent text no",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cmd consent text no": {
+      "main": [
+        [
+          {
+            "node": "Send consent no",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm delete": {
+      "main": [
+        [
+          {
+            "node": "If delete approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If delete approved": {
+      "main": [
+        [
+          {
+            "node": "Delete mood rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cancelled text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete mood rows": {
+      "main": [
+        [
+          {
+            "node": "Delete user row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete user row": {
+      "main": [
+        [
+          {
+            "node": "Deleted text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deleted text": {
+      "main": [
+        [
+          {
+            "node": "Send deleted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancelled text": {
+      "main": [
+        [
+          {
+            "node": "Send cancelled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get mood rows export": {
+      "main": [
+        [
+          {
+            "node": "Format export",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format export": {
+      "main": [
+        [
+          {
+            "node": "Send export",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Privacy text": {
+      "main": [
+        [
+          {
+            "node": "Send privacy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get newest mood": {
+      "main": [
+        [
+          {
+            "node": "If undo possible",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If undo possible": {
+      "main": [
+        [
+          {
+            "node": "Undo delete",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Undo empty text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Undo delete": {
+      "main": [
+        [
+          {
+            "node": "Undo text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Undo text": {
+      "main": [
+        [
+          {
+            "node": "Send undo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Undo empty text": {
+      "main": [
+        [
+          {
+            "node": "Send undo empty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect safety": {
+      "main": [
+        [
+          {
+            "node": "If risk clear",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If risk clear": {
+      "main": [
+        [
+          {
+            "node": "Get consent row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send crisis reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get consent row": {
+      "main": [
+        [
+          {
+            "node": "Pick consent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick consent": {
+      "main": [
+        [
+          {
+            "node": "If consent granted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If consent granted": {
+      "main": [
+        [
+          {
+            "node": "Set store flag",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask consent to save",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask consent to save": {
+      "main": [
+        [
+          {
+            "node": "If consent approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If consent approved": {
+      "main": [
+        [
+          {
+            "node": "Save consent approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save consent declined",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save consent approved": {
+      "main": [
+        [
+          {
+            "node": "Consent decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save consent declined": {
+      "main": [
+        [
+          {
+            "node": "Consent decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consent decision": {
+      "main": [
+        [
+          {
+            "node": "Set store flag",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set store flag": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Build reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ],
+      "ai_languageModel": [
+        [
+          {
+            "node": "Ollama Chat Model",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ],
+      "ai_outputParser": [
+        [
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build reply": {
+      "main": [
+        [
+          {
+            "node": "Send analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send analysis": {
+      "main": [
+        [
+          {
+            "node": "If store allowed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If store allowed": {
+      "main": [
+        [
+          {
+            "node": "Get recent mood",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Get recent mood": {
+      "main": [
+        [
+          {
+            "node": "Check duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check duplicate": {
+      "main": [
+        [
+          {
+            "node": "If should store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If should store": {
+      "main": [
+        [
+          {
+            "node": "Save mood entry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  },
+  "versionId": "b20c569f-7a12-44a1-b1f7-b22db0ca3cfa",
+  "meta": {},
+  "nodeGroups": [],
+  "id": "2YMIiIR62zQj7tuu",
+  "tags": []
+}

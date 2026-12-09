@@ -1,0 +1,26 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# n8n local data / database dumps
+n8n_data/
+*.sqlite
+*.sqlite3
+*.db
+backups/
+*.tar.gz
+
+# dependencies
+node_modules/
+
+# runtime noise
+*.log
+.DS_Store
+Thumbs.db
+
+# tooling / attachments
+.freebuff/
+.cloud-attachments/
