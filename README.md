@@ -1,5 +1,9 @@
 # MoodMirror — v1.0
 
+**Owner:** Abdullah Mohammed Abdullah Alshar (ID 26030309) — Innovation University, Faculty of Computers and Information Technology, 2026.
+
+© 2026 Abdullah Mohammed Abdullah Alshar. All rights reserved. See `LICENSE`.
+
 MoodMirror is an AI self-reflection assistant that runs in Telegram. The user writes how they
 feel. The workflow reads the emotion, reflects it back in the same language, and gives one or two
 small next steps. It speaks English and Egyptian Arabic.
@@ -17,7 +21,7 @@ It runs locally: n8n and Ollama on your machine. Only Telegram uses the internet
 | `.env.example` | Values for the Docker command below. Copy it to `.env`. |
 | `.gitignore` | Keeps `.env` and local data out of git. |
 | `README.md` | This file. |
-| `LICENSE` | MIT. |
+| `LICENSE` | All rights reserved (view only). |
 
 ## What it does
 
